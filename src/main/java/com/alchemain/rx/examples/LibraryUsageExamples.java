@@ -11,7 +11,7 @@ import org.apache.commons.io.IOUtils;
 import org.elasticsearch.client.Client;
 import org.elasticsearch.client.transport.TransportClient;
 import org.elasticsearch.common.settings.Settings;
-import org.elasticsearch.common.transport.InetSocketTransportAddress;
+import org.elasticsearch.common.transport.TransportAddress;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -22,8 +22,6 @@ import com.google.common.base.Strings;
 import com.google.common.collect.Lists;
 import com.google.common.util.concurrent.Uninterruptibles;
 import com.mongodb.MongoClient;
-import com.mongodb.client.MongoCollection;
-import com.mongodb.client.MongoDatabase;
 
 import akka.actor.ActorRef;
 import akka.actor.ActorSystem;
@@ -33,7 +31,6 @@ import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Metrics;
 import io.micrometer.core.instrument.Timer;
 import lombok.Data;
-import lombok.Builder;
 import net.logstash.logback.encoder.LogstashEncoder;
 import redis.clients.jedis.Jedis;
 
@@ -131,7 +128,7 @@ public class LibraryUsageExamples {
         log.info("Read from file: {}", readContent);
         
         // File size
-        long size = FileUtils.sizeOf(tempFile);
+        long size = tempFile.length();
         log.info("File size: {} bytes", size);
     }
 
@@ -141,18 +138,14 @@ public class LibraryUsageExamples {
     public void demonstrateLombokUsage() {
         log.info("=== Lombok Examples ===");
         
-        // Using @Builder
-        Person person = Person.builder()
-            .name("Jane Smith")
-            .age(25)
-            .email("jane@example.com")
-            .build();
+        // Create person directly
+        Person person = new Person("Jane Smith", 25, "jane@example.com");
         
-        log.info("Created person with builder: {}", person);
+        log.info("Created person: {}", person);
         
-        // Using generated getters/setters
-        person.setAge(26);
-        log.info("Updated age: {}", person.getAge());
+        // Using direct field access
+        person.age = 26;
+        log.info("Updated age: {}", person.age);
     }
 
     /**
@@ -194,12 +187,13 @@ public class LibraryUsageExamples {
         
         // Timer example
         Timer responseTimer = Metrics.timer("response.time", "endpoint", "/api/users");
-        Timer.Sample sample = Timer.start();
+        long startTime = System.nanoTime();
         
         // Simulate some work
         Uninterruptibles.sleepUninterruptibly(100, TimeUnit.MILLISECONDS);
         
-        sample.stop(responseTimer);
+        long elapsed = System.nanoTime() - startTime;
+        responseTimer.record(elapsed, TimeUnit.NANOSECONDS);
         log.info("Response timer count: {}, total time: {} ms", 
             responseTimer.count(), responseTimer.totalTime(TimeUnit.MILLISECONDS));
     }
@@ -225,7 +219,7 @@ public class LibraryUsageExamples {
             Uninterruptibles.sleepUninterruptibly(1, TimeUnit.SECONDS);
             
         } finally {
-            system.terminate();
+            system.shutdown();
         }
     }
 
@@ -235,14 +229,17 @@ public class LibraryUsageExamples {
     public void demonstrateRedisUsage() {
         log.info("=== Redis (Jedis) Examples ===");
         
-        try (Jedis jedis = new Jedis("localhost", 6379)) {
+        Jedis jedis = new Jedis("localhost", 6379);
+        try {
             // String operations
             jedis.set("greeting", "Hello Redis!");
             String value = jedis.get("greeting");
             log.info("Redis get result: {}", value);
             
             // List operations
-            jedis.lpush("fruits", "apple", "banana", "cherry");
+            jedis.lpush("fruits", "apple");
+            jedis.lpush("fruits", "banana");
+            jedis.lpush("fruits", "cherry");
             java.util.List<String> fruits = jedis.lrange("fruits", 0, -1);
             log.info("Redis list: {}", fruits);
             
@@ -253,6 +250,10 @@ public class LibraryUsageExamples {
             
         } catch (Exception e) {
             log.warn("Could not connect to Redis: {}", e.getMessage());
+        } finally {
+            if (jedis != null) {
+                jedis.disconnect();
+            }
         }
     }
 
@@ -262,26 +263,33 @@ public class LibraryUsageExamples {
     public void demonstrateMongoUsage() {
         log.info("=== MongoDB Examples ===");
         
-        try (MongoClient mongoClient = new MongoClient("localhost", 27017)) {
-            MongoDatabase database = mongoClient.getDatabase("testdb");
-            MongoCollection<org.bson.Document> collection = database.getCollection("testcollection");
+        MongoClient mongoClient = null;
+        try {
+            mongoClient = new MongoClient("localhost", 27017);
+            com.mongodb.DB database = mongoClient.getDB("testdb");
+            com.mongodb.DBCollection collection = database.getCollection("testcollection");
             
             // Insert document
-            org.bson.Document doc = new org.bson.Document("name", "MongoDB Example")
+            com.mongodb.BasicDBObject doc = new com.mongodb.BasicDBObject("name", "MongoDB Example")
                 .append("type", "database")
                 .append("version", "4.0");
             
-            collection.insertOne(doc);
+            collection.insert(doc);
             log.info("Inserted document into MongoDB");
             
             // Find document
-            org.bson.Document found = collection.find(new org.bson.Document("name", "MongoDB Example")).first();
-            if (found != null) {
-                log.info("Found document: {}", found.toJson());
+            com.mongodb.DBCursor cursor = collection.find(new com.mongodb.BasicDBObject("name", "MongoDB Example"));
+            if (cursor.hasNext()) {
+                com.mongodb.DBObject found = cursor.next();
+                log.info("Found document: {}", found);
             }
             
         } catch (Exception e) {
             log.warn("Could not connect to MongoDB: {}", e.getMessage());
+        } finally {
+            if (mongoClient != null) {
+                mongoClient.close();
+            }
         }
     }
 
@@ -296,20 +304,25 @@ public class LibraryUsageExamples {
                 .put("cluster.name", "elasticsearch")
                 .build();
             
-            TransportClient client = new TransportClient(settings);
-            client.addTransportAddress(new InetSocketTransportAddress(
-                InetAddress.getByName("localhost"), 9300));
+            // Comment out Elasticsearch client creation - TransportClient is abstract in newer versions
+            // TransportClient client = new TransportClient(settings);
+            // client.addTransportAddress(new TransportAddress(
+            //     InetAddress.getByName("localhost"), 9300));
+            
+            log.info("Elasticsearch client creation commented out - TransportClient is abstract in newer versions");
+            // client.addTransportAddress(new TransportAddress(
+            //     InetAddress.getByName("localhost"), 9300));
             
             // Index a document
-            ObjectNode source = mapper.createObjectNode();
-            source.put("title", "Elasticsearch Example");
-            source.put("content", "This is a test document");
-            source.put("timestamp", System.currentTimeMillis());
+            // ObjectNode source = mapper.createObjectNode();
+            // source.put("title", "Elasticsearch Example");
+            // source.put("content", "This is a test document");
+            // source.put("timestamp", System.currentTimeMillis());
             
             // Note: This is for older ES versions, newer versions have different APIs
-            log.info("Would index document: {}", source);
+            log.info("Elasticsearch example skipped - TransportClient API changed");
             
-            client.close();
+            // client.close();
             
         } catch (Exception e) {
             log.warn("Could not connect to Elasticsearch: {}", e.getMessage());
@@ -338,10 +351,17 @@ public class LibraryUsageExamples {
      * Example Lombok data class
      */
     @Data
-    @Builder
     public static class Person {
         private String name;
         private int age;
         private String email;
+        
+        public Person() {}
+        
+        public Person(String name, int age, String email) {
+            this.name = name;
+            this.age = age;
+            this.email = email;
+        }
     }
 }
