@@ -14,6 +14,7 @@
 		<akka-version>2.3.2</akka-version>
 		<codec-version>1.9</codec-version>
 		<es-version>7.17.23</es-version>
+		<snakeyaml-version>2.0</snakeyaml-version>
 		<groovy-version>2.1.8</groovy-version>
 		<guava-version>32.0.0-jre</guava-version>
 		<guice-version>3.0</guice-version>
@@ -176,11 +177,23 @@
 			<groupId>org.elasticsearch</groupId>
 			<artifactId>elasticsearch</artifactId>
 			<version>${es-version}</version>
+			<exclusions>
+				<exclusion>
+					<groupId>org.yaml</groupId>
+					<artifactId>snakeyaml</artifactId>
+				</exclusion>
+			</exclusions>
 		</dependency>
 		<dependency>
 			<groupId>org.elasticsearch.client</groupId>
 			<artifactId>transport</artifactId>
 			<version>${es-version}</version>
+			<exclusions>
+				<exclusion>
+					<groupId>org.yaml</groupId>
+					<artifactId>snakeyaml</artifactId>
+				</exclusion>
+			</exclusions>
 		</dependency>
 		<dependency>
 			<groupId>junit</groupId>
@@ -302,6 +315,13 @@
 			<groupId>io.micrometer</groupId>
 			<artifactId>micrometer-core</artifactId>
 			<version>1.0.0</version>
+		</dependency>
+
+		<!-- SnakeYAML 2.0 (explicitly upgraded) -->
+		<dependency>
+			<groupId>org.yaml</groupId>
+			<artifactId>snakeyaml</artifactId>
+			<version>${snakeyaml-version}</version>
 		</dependency>
 
 	</dependencies>
