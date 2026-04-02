@@ -77,7 +77,24 @@ public class MockitoExamplesTest {
         
         // Stubbing using argument matchers
         when(mockedList.get(anyInt())).thenReturn("element");
-        when(mockedList.contains(argThat(s -> s.length() > 5))).thenReturn(true);
+        when(mockedList.contains(argThat(new org.hamcrest.Matcher<String>() {
+            @Override
+            public boolean matches(Object item) {
+                return item instanceof String && ((String) item).length() > 5;
+            }
+            
+            @Override
+            public void describeMismatch(Object item, org.hamcrest.Description mismatchDescription) {
+            }
+            
+            @Override
+            public void _dont_implement_Matcher___instead_extend_BaseMatcher_() {
+            }
+            
+            @Override
+            public void describeTo(org.hamcrest.Description description) {
+            }
+        }))).thenReturn(true);
         
         assertEquals("element", mockedList.get(999));
         assertTrue(mockedList.contains("very long string"));
